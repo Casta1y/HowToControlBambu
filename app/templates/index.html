@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拓竹打印机监控面板</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🖨️ 拓竹打印机监控面板</h1>
+            <div class="header-info">
+                <span id="connection-status" class="status-badge">连接中...</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Configuration Panel -->
+            <section class="panel config-panel">
+                <h2>打印机配置</h2>
+                <div class="config-form">
+                    <div class="form-group">
+                        <label for="printer-host">打印机 IP 地址</label>
+                        <input type="text" id="printer-host" placeholder="如: 192.168.1.100">
+                    </div>
+                    <div class="form-group">
+                        <label for="printer-access-code">访问码</label>
+                        <input type="password" id="printer-access-code" placeholder="输入打印机访问码">
+                    </div>
+                    <div class="form-group">
+                        <label for="printer-serial">打印机序列号 (可选)</label>
+                        <input type="text" id="printer-serial" placeholder="序列号">
+                    </div>
+                    <div class="config-actions">
+                        <button class="btn btn-primary" onclick="savePrinterConfig()">保存配置</button>
+                        <button id="scan-btn" class="btn btn-info" onclick="scanPrinters()">自动扫描局域网打印机</button>
+                    </div>
+                    <p id="scan-status" class="scan-status">点击“自动扫描”可尝试发现同网段打印机。</p>
+                    <div id="scan-results" class="scan-results"></div>
+                </div>
+
+                <div class="config-help">
+                    <h3>如何获取 IP 和访问码</h3>
+                    <div class="help-block">
+                        <p class="help-title">获取打印机 IP</p>
+                        <p>1. 在拓竹官方 App 进入设备详情页查看局域网 IP。</p>
+                        <p>2. 或在路由器后台的 DHCP 客户端列表中查找打印机。</p>
+                        <p>3. 你也可以在电脑命令行执行：ping bambulab-你的序列号.local</p>
+                    </div>
+                    <div class="help-block">
+                        <p class="help-title">获取访问码</p>
+                        <p>1. 打开拓竹官方 App，进入打印机设置。</p>
+                        <p>2. 找到本地访问或 LAN/API 访问相关选项。</p>
+                        <p>3. 复制访问码并填入上方访问码输入框。</p>
+                    </div>
+                    <p class="help-tip">提示：电脑和打印机需要在同一局域网内。</p>
+                </div>
+            </section>
+
+            <!-- Status Panel -->
+            <section class="panel status-panel">
+                <h2>打印机状态</h2>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <span class="label">设备型号</span>
+                        <span class="value" id="device-model">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">序列号</span>
+                        <span class="value" id="device-serial">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">固件版本</span>
+                        <span class="value" id="device-firmware">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">打印机状态</span>
+                        <span class="value" id="printer-status">-</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel metrics-panel">
+                <h2>状态详情</h2>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <span class="label">喷嘴温度</span>
+                        <span class="value" id="metric-nozzle-temp">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">喷嘴目标</span>
+                        <span class="value" id="metric-nozzle-target">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">热床温度</span>
+                        <span class="value" id="metric-bed-temp">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">热床目标</span>
+                        <span class="value" id="metric-bed-target">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">腔体温度</span>
+                        <span class="value" id="metric-chamber-temp">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">层数</span>
+                        <span class="value" id="metric-layers">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">速度档位</span>
+                        <span class="value" id="metric-speed-level">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Wi-Fi 信号</span>
+                        <span class="value" id="metric-wifi-signal">-</span>
+                    </div>
+                </div>
+                <details class="raw-status-panel">
+                    <summary>查看原始状态 JSON</summary>
+                    <pre id="raw-status">{}</pre>
+                </details>
+            </section>
+
+            <!-- Print Job Panel -->
+            <section class="panel job-panel">
+                <h2>打印任务</h2>
+                <div id="job-info" class="job-info">
+                    <p>暂无打印任务</p>
+                </div>
+            </section>
+
+            <!-- Control Panel -->
+            <section class="panel control-panel">
+                <h2>打印机控制</h2>
+                <div class="controls">
+                    <button class="btn btn-success" onclick="previewCommand('control', 'resume', '继续打印')" title="继续打印（高风险）">
+                        ▶ 继续
+                    </button>
+                    <button class="btn btn-warning" onclick="previewCommand('control', 'pause', '暂停打印')" title="暂停打印（高风险）">
+                        ⏸ 暂停
+                    </button>
+                    <button class="btn btn-danger" onclick="previewCommand('control', 'cancel', '取消打印')" title="取消打印（高风险）">
+                        ⏹ 取消
+                    </button>
+                </div>
+                <p class="control-warning">高风险命令：会影响当前打印任务。点击后会先展示具体命令内容，确认后才会下发。</p>
+            </section>
+
+            <section class="panel command-panel">
+                <h2>状态命令中心</h2>
+                <p class="command-tip">优先使用状态类命令，不会对正在打印的任务执行暂停/停止动作。</p>
+                <div id="status-command-list" class="command-list">
+                    <p class="scan-empty">正在加载状态命令...</p>
+                </div>
+            </section>
+
+            <!-- Log Panel -->
+            <section class="panel log-panel">
+                <h2>监控日志</h2>
+                <div id="log-container" class="log-container">
+                    <p class="log-entry">系统启动...</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="command-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="modal-title">命令预览</h3>
+            <p id="modal-desc" class="modal-desc"></p>
+            <pre id="modal-payload" class="modal-payload">{}</pre>
+            <div class="modal-actions">
+                <button class="btn btn-warning" onclick="confirmSendCommand()">确认下发</button>
+                <button class="btn" onclick="closeCommandModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
